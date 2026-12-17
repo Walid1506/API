@@ -1,4 +1,10 @@
 require('dotenv').config()
+
+if (!process.env.JWT_SECRET) {
+    console.error("JWT_SECRET n'est pas défini : copiez .env.example vers .env et renseignez-le.")
+    process.exit(1)
+}
+
 const express = require("express")
 const cors = require("cors")
 const { sequelize } = require("./models")
