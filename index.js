@@ -5,34 +5,21 @@ if (!process.env.JWT_SECRET) {
     process.exit(1)
 }
 
-const express = require("express")
-const cors = require("cors")
+const app = require('./app')
 const { sequelize } = require("./models")
 
-const authRoutes = require('./routes/authRoutes')
-const productRoutes = require('./routes/productRoutes')
-const categoryRoutes = require('./routes/categoryRoutes')
-
 const PORT = process.env.PORT || 8080
-const server = express()
 
-server.use(cors())
-server.use(express.json())
+// alter: true modifie les tables pour suivre les modèles : pratique en développement,
+// dangereux en production où le schéma doit évoluer par migrations (sequelize-cli)
+const syncOptions = process.env.NODE_ENV === 'production' ? {} : { alter: true }
 
-server.get("/", (req, res) => {
-  res.json({ message: "API Marketplace en ligne" })
-})
-
-server.use('/api/auth', authRoutes)
-server.use('/api/product', productRoutes)
-server.use('/api/category', categoryRoutes)
-
-
-sequelize.sync({ alter: true }).then(() => {
-    console.log("Remise à zéro des tables)")
-    server.listen(PORT, () => {
+sequelize.sync(syncOptions).then(() => {
+    console.log(`Base de données synchronisée (${process.env.NODE_ENV || 'development'})`)
+    app.listen(PORT, () => {
         console.log(`Serveur lancé sur http://localhost:${PORT}`)
     })
 }).catch(err => {
-    console.log("Erreur DB:", err)
+    console.error("Erreur DB:", err.message)
+    process.exit(1)
 })
