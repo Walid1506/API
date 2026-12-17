@@ -3,17 +3,20 @@
     const Category = db.category
     const Sequelize = require('sequelize')
     const Op = Sequelize.Op
+
+    const CHAMPS_AUTORISES = ['id', 'name', 'price', 'stock', 'categoryId', 'createdAt', 'updatedAt']
+    const LIMITE_MAX = 100
         
     exports.getAllProducts = async (req, res) => {
         try {
             let page = 1
             if (req.query.page) {
-                page = parseInt(req.query.page)
+                page = Math.max(1, parseInt(req.query.page) || 1)
             }
             
             let limite = 10
             if (req.query.limit) {
-                limite = parseInt(req.query.limit)
+                limite = Math.min(LIMITE_MAX, Math.max(1, parseInt(req.query.limit) || 10))
             }
 
             let offset = (page - 1) * limite
@@ -33,7 +36,10 @@
 
             let selection = null
             if (req.query.fields) {
+                // Seuls les champs publics du modèle peuvent être demandés
                 selection = req.query.fields.split(',')
+                    .map(f => f.trim())
+                    .filter(f => CHAMPS_AUTORISES.includes(f))
                 if (selection.indexOf('id') === -1) {
                     selection.push('id')
                 }
