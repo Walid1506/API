@@ -29,16 +29,34 @@ const generateAndSaveRefreshToken = async (u) => {
     return refresh
 }
 
+// Retire le hash du mot de passe avant tout envoi au client
+const toPublicUser = (u) => {
+    const { password, ...publicUser } = u.toJSON()
+    return publicUser
+}
+
 exports.register = async (req, res) => {
     try {
-        let hash = await bcrypt.hash(req.body.password, 10)
+        const { email, password } = req.body
+        if (!email || !password) {
+            return res.status(400).json({ message: "Email et mot de passe requis" })
+        }
+        if (password.length < 8) {
+            return res.status(400).json({ message: "Le mot de passe doit contenir au moins 8 caractères" })
+        }
+
+        let hash = await bcrypt.hash(password, 10)
+        // Le rôle n'est jamais choisi par le client : un compte créé via l'API est toujours USER
         let newUser = await User.create({
-            email: req.body.email,
+            email: email,
             password: hash,
-            role: req.body.role || 'USER'
+            role: 'USER'
         })
-        res.json(newUser)
+        res.status(201).json(toPublicUser(newUser))
     } catch (e) {
+        if (e.name === 'SequelizeUniqueConstraintError') {
+            return res.status(409).json({ message: "Cet email est déjà utilisé" })
+        }
         res.status(500).send(e.message)
     }
 }
@@ -90,7 +108,11 @@ exports.refreshToken = async (req, res) => {
         }
 
         const u = await User.findByPk(dbToken.userId)
-        
+        if (!u) {
+            await RefreshToken.destroy({ where: { id: dbToken.id } })
+            return res.status(403).json({ message: "Utilisateur introuvable" })
+        }
+
         await RefreshToken.destroy({ where: { id: dbToken.id } })
 
         const newAccessToken = jwt.sign(
@@ -121,7 +143,7 @@ exports.getProfile = async (req, res) => {
     try {
         let u = await User.findByPk(req.user.id)
         if (!u) return res.status(404).send("User not found")
-        res.json(u)
+        res.json(toPublicUser(u))
     } catch (e) {
         res.status(500).send(e.message)
     }
